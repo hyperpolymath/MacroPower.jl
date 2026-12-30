@@ -6,8 +6,7 @@
 
 using Test
 
-include(joinpath(@__DIR__, "..", "src", "MacroPower.jl"))
-using .MacroPower
+using MacroPower
 
 @testset "E2E Pipeline Tests" begin
 

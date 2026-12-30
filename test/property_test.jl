@@ -4,8 +4,7 @@
 
 using Test
 
-include(joinpath(@__DIR__, "..", "src", "MacroPower.jl"))
-using .MacroPower
+using MacroPower
 
 @testset "Property-Based Tests" begin
 

@@ -10,66 +10,37 @@ The README makes claims. This file backs them up with specific code locations,
 honest caveats, and enough trace information for an external reviewer to navigate
 the codebase cold.
 
-== Claim 1: Low-code automation tool — define Flows connecting events to actions
+== Claim 1: Workflows connect conditions to actions
 
-[quote, README — Overview]
-____
-MacroPower.jl is a low-code/no-code style automation tool for Julia. It allows
-you to define "Flows" that connect events (File System, HTTP, Time) to actions
-(Run Script, Send Alert, Database Write).
-____
+*How it works:* `src/MacroPower.jl` defines these types:
 
-*How it works:* `src/MacroPower.jl` defines three composable structs:
+- `Trigger(name, check)`: a named condition. `check` takes no arguments and
+  returns a `Bool`.
+- `Action(name, execute)`: a named function without arguments.
+- `Rule(trigger, action)`: one action that belongs to one trigger.
+- `Workflow(name, triggers, actions)`: every trigger that holds runs all actions.
+  `Workflow(name, rules)`: each trigger runs only its own action.
 
-- `Trigger(name::String, check::Function)` — a named boolean predicate. The
-  `check` field is a zero-argument function returning `Bool`.
-- `Action(name::String, execute::Function)` — a named side-effecting closure.
-- `Workflow(name::String, triggers::Vector{Trigger}, actions::Vector{Action})`
-  — the top-level execution unit.
+`run_workflow(wf)` checks each trigger once, in order.
 
-`run_workflow(wf)` iterates over `wf.triggers`, calls `t.check()` on each, and
-when it returns `true`, iterates over `wf.actions` and calls `a.execute()`.
-This is a simple eager evaluation loop — no concurrency, no event loop.
-
-The `@workflow` macro provides a declarative surface syntax. The current
-implementation is a stub: it prints a message and returns an empty `Workflow`
-struct with no parsed triggers or actions from the block body.
-
-*Honest caveat:* The event source descriptions in the README (File System, HTTP,
-Time triggers; Send Alert, Database Write actions) are aspirational. The current
-implementation has no file-watching, no HTTP client, no scheduler, and no
-database connector. All triggers and actions must be supplied as plain Julia
-closures by the caller. The `@workflow` macro does not parse `when(...) -> ...`
-syntax from the block — that parsing is listed as a "to do" in the macro comment.
+*Honest caveat:* There is no scheduler, no concurrency and no event loop: the
+caller decides when to check. `file_changed` compares the modification time, size
+and inode at each check, so changes between two checks count as one. What it has
+seen is kept in memory and is lost when Julia exits.
 
 == Claim 2: The `@workflow` macro for declarative workflow definition
 
-[quote, README — Quick Start]
-____
-flow = @workflow "Nightly Backup" begin
-  when(time_is("02:00")) -> backup_database()
-  when(file_changed("/tmp/data")) -> process_data()
-end
-____
-
-*How it works (current):* The `@workflow` macro in `src/MacroPower.jl` accepts
-a name expression and a block. It currently ignores the block contents and
-returns a `Workflow` with the given name and empty `Trigger[]`/`Action[]` vectors.
-The README syntax compiles without error because `when`, `time_is`, and
-`file_changed` are not called at compile time — but the resulting workflow has no
-triggers or actions.
-
-The struct-based API (constructing `Trigger` and `Action` directly and passing them
-to `Workflow(name, triggers, actions)`) is the fully working path today.
-
-*Honest caveat:* The `when(...) -> action` DSL shown in the README Quick Start is
-not parsed. At 20% completion (per the TOPOLOGY badge), the macro body parser is
-the primary missing piece.
+*How it works:* The macro turns each `when(condition) -> action` line into a
+`Rule`. The condition and the action become functions, so nothing runs when the
+workflow is defined, and both see current values at each check. `_condition` keeps
+`&&`, `||` and `!` and wraps every part between them in `_holds`, which gives each
+rule its own memory for `file_changed`. Any other line, an empty action, or a bare
+name such as `-> backup` is an error that gives the file and line.
 
 == How It Is Checked
 
-Tests live in `test/runtests.jl`. The source file is included directly to avoid
-package resolution. Coverage includes:
+Tests live in `test/runtests.jl`, which also runs the other files in `test/`.
+Coverage includes:
 
 - `Trigger` construction: name is a String, `check` is a Function, calling
   `check()` returns the expected Bool
@@ -78,8 +49,11 @@ package resolution. Coverage includes:
 - `Workflow` construction with one trigger and one action
 - `Workflow` with empty triggers and actions
 - `Workflow` with multiple triggers and actions — lengths are correct
-- `@workflow` macro: produces a `Workflow` instance, name matches, triggers
-  and actions are empty (stub behaviour is asserted, not hidden)
+- `@workflow` macro (`test/macro_test.jl`): each trigger runs only its own action,
+  for every combination of four triggers; `&&`, `||` and `!` match Julia for every
+  value; malformed lines are refused
+- `time_is` for every minute of a day, and `file_changed` for creation,
+  modification and deletion
 - `run_workflow` with no-triggered workflow: no side effects
 - `run_workflow` with all-true triggers: all actions are executed and return
   expected values
@@ -91,14 +65,13 @@ package resolution. Coverage includes:
 | Path | What's There
 
 | `src/MacroPower.jl`
-| Entire module (~78 lines). `using Dates`. Defines `Trigger`, `Action`,
-  `Workflow`. Implements stub `@workflow` macro and `run_workflow` evaluation
-  loop.
+| Entire module. Defines `Trigger`, `Action`, `Rule` and `Workflow`, the
+  conditions `time_is` and `file_changed`, the `@workflow` macro and
+  `run_workflow`.
 
 | `test/runtests.jl`
-| Full test suite (~80 lines). Includes source directly. Covers struct
-  construction, macro output, and workflow execution with various trigger
-  configurations.
+| Struct construction and workflow execution with various triggers. Runs
+  `e2e_test.jl`, `property_test.jl` and `macro_test.jl`.
 
 | `Project.toml`
 | Package identity. Depends on `Dates` (stdlib only).

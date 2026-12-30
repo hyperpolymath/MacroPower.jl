@@ -1,0 +1,9 @@
+= Changelog
+
+== 0.1.0 (not yet released)
+
+* `@workflow` now builds a rule from each `when(condition) -> action` line. Before,
+  it ignored the block and returned an empty workflow.
+* Added the conditions `time_is` and `file_changed`, and the `Rule` type.
+* `@workflow` no longer prints a message when a workflow is defined.
+* Removed the unused `JSON3` dependency.

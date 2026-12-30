@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 using Test
 
-include(joinpath(@__DIR__, "..", "src", "MacroPower.jl"))
-using .MacroPower
+using MacroPower
 
 @testset "MacroPower.jl" begin
 
@@ -56,7 +55,7 @@ using .MacroPower
         wf = @workflow "test_macro" begin end
         @test wf isa Workflow
         @test wf.name == "test_macro"
-        # The stub macro creates empty triggers/actions
+        # An empty block gives an empty workflow
         @test isempty(wf.triggers)
         @test isempty(wf.actions)
     end
@@ -96,3 +95,4 @@ end
 
 include("e2e_test.jl")
 include("property_test.jl")
+include("macro_test.jl")
