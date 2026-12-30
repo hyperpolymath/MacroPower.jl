@@ -41,13 +41,13 @@
 COMPONENT                          STATUS              NOTES
 ─────────────────────────────────  ──────────────────  ─────────────────────────────────
 CORE ENGINE
-  @workflow Macro                   ██░░░░░░░░  20%    Initial stub implementation
-  Workflow Engine                   ██░░░░░░░░  20%    Basic loop defined
+  @workflow Macro                   ██████████ 100%    when(condition) -> action
+  Workflow Engine                   █████░░░░░  50%    Single checks; no scheduler
   Trigger/Action Types              ██████████ 100%    Structs defined
 
 MODULES
-  Time Triggers                     ░░░░░░░░░░   0%    Planned
-  File System Triggers              ░░░░░░░░░░   0%    Planned
+  Time Triggers                     █████░░░░░  50%    time_is; no scheduler
+  File System Triggers              █████░░░░░  50%    file_changed, by checking
   Action Registry                   ░░░░░░░░░░   0%    Planned
 
 REPO INFRASTRUCTURE
